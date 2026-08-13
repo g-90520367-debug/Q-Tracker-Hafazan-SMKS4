@@ -1,1207 +1,961 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Al-Sajdah Tracker Legend</title>
-    <meta name="theme-color" content="#d4af37">
-    <meta name="description" content="Jejak hafazan al-Quran dengan sistem gamifikasi legend">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Al-Sajdah">
-    <link rel="manifest" href="./manifest.json">
-    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192x192.png">
-    <link rel="apple-touch-icon" href="./icons/icon-192x192.png">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1A3A2E" />
+  <title>Q-Tracker Hafazan NFC</title>
+  <link rel="manifest" href="manifest.json" />
+  <!-- Supabase CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --emerald: #1A3A2E; --emerald-mid: #25503E; --gold: #D4A843; --gold-light: #F0CC78;
+      --cream: #F8F5EE; --white: #FFFFFF; --grey-100: #F2F2F7; --grey-200: #E5E5EA;
+      --grey-400: #AEAEB2; --grey-600: #636366; --grey-900: #1C1C1E;
+      --red: #FF3B30; --green: #34C759; --radius-card: 18px; --radius-pill: 100px;
+      --shadow: 0 4px 24px rgba(0,0,0,.10); --shadow-lg: 0 12px 40px rgba(0,0,0,.16);
+    }
+    html { height: 100%; }
+    body {
+      min-height: 100%; background: #E3DFD5;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+      color: var(--grey-900); overflow-x: hidden; display: flex; justify-content: center;
+      -webkit-text-size-adjust: 100%;
+    }
+    .app {
+      width: 100%; max-width: 480px; min-height: 100vh; min-height: 100dvh;
+      background: var(--cream); box-shadow: 0 0 40px rgba(0,0,0,.10);
+      display: flex; flex-direction: column;
+    }
+    header {
+      background: var(--emerald); padding: max(env(safe-area-inset-top), 14px) 20px 18px;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .header-eyebrow {
+      font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+      color: var(--gold-light); font-weight: 600; margin-bottom: 2px;
+    }
+    .header-title {
+      font-size: clamp(20px, 6vw, 26px); font-weight: 700; color: var(--white);
+      letter-spacing: -.4px; display: flex; align-items: center; gap: 10px;
+    }
+    .header-title span { font-size: 22px; }
+    .scroll-body {
+      flex: 1; padding: 16px 14px calc(env(safe-area-inset-bottom,24px) + 24px);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .card {
+      background: var(--white); border-radius: var(--radius-card);
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .card-header {
+      background: var(--grey-100); padding: 10px 16px; font-size: 11px; font-weight: 700;
+      letter-spacing: .06em; text-transform: uppercase; color: var(--grey-600);
+      border-bottom: 1px solid var(--grey-200);
+    }
+    .select-row {
+      display: flex; align-items: center; padding: 0 16px;
+      border-bottom: 1px solid var(--grey-200); min-height: 42px;
+    }
+    .select-row:last-child { border-bottom: none; }
+    .select-label {
+      font-size: 14px; font-weight: 500; color: var(--grey-900); flex: 0 0 100px;
+    }
+    .select-wrap { flex: 1; position: relative; }
+    .select-wrap select {
+      width: 100%; border: none; outline: none; background: transparent;
+      font-size: 12px; color: var(--emerald); font-weight: 600; font-family: inherit;
+      padding: 12px 28px 12px 0; appearance: none; -webkit-appearance: none;
+      cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .select-wrap select option { font-size: 10px; }
+    .select-wrap::after {
+      content: '›'; position: absolute; right: 0; top: 50%;
+      transform: translateY(-50%) rotate(90deg); color: var(--grey-400);
+      font-size: 18px; pointer-events: none;
+    }
+    
+    /* ── COMPACT MODE (MOBILE) ── */
+    @media (max-width: 480px) {
+      .select-wrap select { font-size: 10px !important; padding: 6px 28px 6px 0 !important; }
+      .select-wrap select option { font-size: 9px !important; }
+      .select-label { font-size: 11px !important; flex: 0 0 80px !important; }
+      .select-row { min-height: 36px !important; padding: 0 12px !important; }
+    }
 
-    <!-- Supabase CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    .status-card .card-body { padding: 14px 16px; }
+    .status-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      flex: 1; min-width: 80px; border: 1.5px solid var(--grey-200);
+      border-radius: var(--radius-pill); padding: 10px 6px; text-align: center;
+      font-size: 13px; font-weight: 600; color: var(--grey-600);
+      cursor: pointer; transition: all .18s ease; background: var(--white);
+    }
+    .pill.active-lancar { background: #E8F8ED; border-color: var(--green); color: #1B7A3A; }
+    .pill.active-ulang { background: #FFF6E0; border-color: var(--gold); color: #8A6200; }
+    .pill.active-bimbingan { background: #FFEEED; border-color: var(--red); color: #C0271F; }
+    
+    .nfc-card { text-align: center; }
+    .nfc-card .card-body { padding: 28px 20px; }
+    .nfc-ring {
+      width: 100px; height: 100px; border-radius: 50%; background: var(--grey-100);
+      display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;
+      position: relative; cursor: pointer; transition: transform .15s ease;
+    }
+    .nfc-ring:active { transform: scale(.94); }
+    .nfc-ring svg { width: 48px; height: 48px; color: var(--emerald); }
+    .nfc-ring::before, .nfc-ring::after {
+      content: ''; position: absolute; inset: 0; border-radius: 50%;
+      border: 2px solid var(--emerald); opacity: 0; transform: scale(1);
+    }
+    .nfc-ring.scanning::before { animation: ripple 1.4s ease-out infinite; }
+    .nfc-ring.scanning::after { animation: ripple 1.4s ease-out .5s infinite; }
+    .nfc-ring.scanning { background: #E4F0EB; }
+    .nfc-ring.success { background: #E8F8ED; animation: none; }
+    .nfc-ring.success svg { color: var(--green); }
+    @keyframes ripple {
+      0% { opacity: .5; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.9); }
+    }
+    .nfc-label { font-size: 16px; font-weight: 600; color: var(--grey-900); margin-bottom: 4px; }
+    .nfc-sub { font-size: 13px; color: var(--grey-400); }
+    
+    .btn-hantar {
+      width: 100%; background: var(--emerald); color: var(--white);
+      font-size: 16px; font-weight: 700; border: none; border-radius: var(--radius-pill);
+      padding: 17px; cursor: pointer; letter-spacing: .02em;
+      transition: opacity .15s, transform .1s; margin-top: 4px; font-family: inherit;
+    }
+    .btn-hantar:active { opacity: .85; transform: scale(.98); }
+    .btn-hantar:disabled { opacity: .38; cursor: not-allowed; }
+    
+    .last-card .card-body { padding: 16px; }
+    .last-empty { text-align: center; padding: 24px 0; color: var(--grey-400); font-size: 14px; }
+    .last-row {
+      display: flex; align-items: center; gap: 12px; padding: 10px 0;
+      border-bottom: 1px solid var(--grey-200);
+    }
+    .last-row:last-child { border-bottom: none; }
+    .last-avatar {
+      width: 40px; height: 40px; border-radius: 50%; background: var(--emerald);
+      color: var(--white); display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 700; flex-shrink: 0;
+    }
+    .last-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
+    .last-name { font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .last-meta { font-size: 11px; color: var(--grey-600); white-space: nowrap; flex-shrink: 0; }
+    .last-badge { flex-shrink: 0; }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px;
+      text-transform: uppercase; letter-spacing: .05em;
+    }
+    .badge-lancar { background: #E8F8ED; color: #1B7A3A; }
+    .badge-ulang { background: #FFF6E0; color: #8A6200; }
+    .badge-bimbingan { background: #FFEEED; color: #C0271F; }
+    
+    .toast {
+      position: fixed; bottom: calc(env(safe-area-inset-bottom,24px) + 16px);
+      left: 50%; transform: translateX(-50%) translateY(80px);
+      background: var(--grey-900); color: var(--white); padding: 12px 22px;
+      border-radius: 20px; font-size: 14px; font-weight: 500;
+      transition: transform .3s cubic-bezier(.34,1.56,.64,1), opacity .3s;
+      opacity: 0; z-index: 999; white-space: nowrap; box-shadow: var(--shadow-lg);
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 200;
+      display: flex; align-items: flex-end; opacity: 0; pointer-events: none;
+      transition: opacity .25s;
+    }
+    .overlay.show { opacity: 1; pointer-events: all; }
+    .sheet {
+      background: var(--white); width: 100%; border-radius: 20px 20px 0 0;
+      padding: 12px 20px calc(env(safe-area-inset-bottom,24px) + 20px);
+      transform: translateY(100%); transition: transform .3s cubic-bezier(.34,1.2,.64,1);
+    }
+    .overlay.show .sheet { transform: translateY(0); }
+    .sheet-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--grey-200); margin: 0 auto 18px; }
+    .sheet h2 { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+    .field label {
+      font-size: 12px; font-weight: 600; color: var(--grey-600);
+      text-transform: uppercase; letter-spacing: .06em; display: block; margin-bottom: 6px;
+    }
+    .field input, .field select {
+      width: 100%; border: 1.5px solid var(--grey-200); border-radius: 12px;
+      padding: 13px 14px; font-size: 16px; font-family: inherit; outline: none;
+      transition: border-color .15s; margin-bottom: 14px; background: var(--white);
+    }
+    .field input:focus, .field select:focus { border-color: var(--emerald); }
 
-    <style>
-        :root {
-            --bg-color: #0a0e14;
-            --gold: #d4af37;
-            --gold-light: #f7d97b;
-            --text-color: #ffffff;
-            --card-bg: #1a1f26;
-            --card-hover: #232a33;
-            --bronze: #cd7f32;
-            --silver: #c0c0c0;
-            --gold-rank: #ffd700;
-            --diamond: #4fc3f7;
-            --legend: #ab47bc;
-            --mythic: #ff3d7f;
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-
-        body {
-            background-color: var(--bg-color);
-            background-image: 
-                radial-gradient(circle at 20% 30%, rgba(212, 175, 55, 0.08) 0%, transparent 50%),
-                radial-gradient(circle at 80% 70%, rgba(171, 71, 188, 0.08) 0%, transparent 50%);
-            color: var(--text-color);
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            padding: 20px;
-            min-height: 100vh;
-            padding-bottom: 90px;
-        }
-
-        header { 
-            text-align: center; 
-            border-bottom: 2px solid var(--gold); 
-            padding-bottom: 20px; 
-            margin-bottom: 25px;
-            position: relative;
-        }
-        h1 {
-            background: linear-gradient(90deg, var(--gold), var(--gold-light), var(--gold));
-            background-size: 200% auto;
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            text-transform: uppercase;
-            letter-spacing: 3px;
-            animation: shine 3s linear infinite;
-            font-size: 2em;
-        }
-        @keyframes shine { to { background-position: 200% center; } }
-         .subtitle { color: #ffffff; font-size: 0.9em; margin-top: 5px; }
-
-        /* Auth Status Bar */
-        .auth-bar {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.75em;
-        }
-        .auth-status {
-            color: var(--gold);
-            font-weight: 600;
-        }
-        .btn-auth {
-            padding: 6px 12px;
-            border-radius: 15px;
-            border: 1px solid var(--gold);
-            background: transparent;
-            color: var(--gold);
-            cursor: pointer;
-            font-size: 0.9em;
-            font-weight: 600;
-            transition: all 0.2s;
-        }
-        .btn-auth:hover {
-            background: var(--gold);
-            color: #000;
-        }
-        .btn-auth.logout {
-            border-color: #ff3b30;
-            color: #ff3b30;
-        }
-        .btn-auth.logout:hover {
-            background: #ff3b30;
-            color: #fff;
-        }
-
-        .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 25px; }
-        .stat-box { background: var(--card-bg); border: 1px solid #2a323d; border-radius: 10px; padding: 15px; text-align: center; }
-        .stat-value { font-size: 1.8em; font-weight: bold; color: var(--gold); }
-         .stat-label { font-size: 0.8em; color: #ffffff; text-transform: uppercase; letter-spacing: 1px; }
-
-        .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; align-items: center; }
-        .search-box {
-            flex: 1; min-width: 200px; padding: 10px 15px; background: var(--card-bg);
-            border: 1px solid var(--gold); border-radius: 25px; color: var(--text-color);
-            font-size: 0.95em; outline: none; transition: all 0.3s;
-        }
-        .search-box:focus { box-shadow: 0 0 10px rgba(212, 175, 55, 0.5); }
-        .filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
-        .filter-btn {
-            padding: 8px 14px; background: var(--card-bg); border: 1px solid #2a323d;
-            border-radius: 20px; color: var(--text-color); cursor: pointer; font-size: 0.8em; font-weight: bold; transition: all 0.2s;
-        }
-        .filter-btn:hover { border-color: var(--gold); }
-        .filter-btn.active { background: var(--gold); color: #000; border-color: var(--gold); }
-        #refreshBtn {
-            width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--gold);
-            background: var(--card-bg); color: var(--gold); font-size: 1.2em;
-            cursor: pointer; transition: all 0.3s; display: flex; align-items: center; justify-content: center;
-        }
-        #refreshBtn:hover { background: var(--gold); color: #000; transform: rotate(180deg); }
-
-        .card-murid {
-            background: var(--card-bg); border: 2px solid #2a323d; border-radius: 15px;
-            padding: 18px; margin-bottom: 12px; display: flex; align-items: center; gap: 15px;
-            cursor: pointer; transition: all 0.3s; animation: fadeIn 0.5s ease-out;
-        }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .card-murid:hover { background: var(--card-hover); transform: translateX(5px); border-color: var(--gold); }
-        .card-murid.rank-mythic { border-color: var(--mythic); box-shadow: 0 0 20px rgba(255, 61, 127, 0.3); animation: fadeIn 0.5s ease-out, mythicPulse 2s ease-in-out infinite; }
-        @keyframes mythicPulse { 0%, 100% { box-shadow: 0 0 20px rgba(255, 61, 127, 0.3); } 50% { box-shadow: 0 0 30px rgba(255, 61, 127, 0.6); } }
-        .card-murid.rank-legend { border-color: var(--legend); box-shadow: 0 0 15px rgba(171, 71, 188, 0.25); }
-        .card-murid.rank-diamond { border-color: var(--diamond); }
-
-        .avatar {
-            width: 60px; height: 60px; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            font-weight: bold; font-size: 1.4em; color: #000; flex-shrink: 0;
-            border: 2px solid var(--gold);
-            background: linear-gradient(135deg, var(--gold), var(--gold-light));
-            overflow: hidden; position: relative;
-        }
-        .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-        .progress-container { flex-grow: 1; min-width: 0; }
-        .name-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-        .murid-name { font-weight: bold; font-size: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        
-        .rank-badge { padding: 3px 10px; border-radius: 12px; font-size: 0.7em; font-weight: bold; letter-spacing: 1px; color: #000; text-transform: uppercase; }
-        .rank-bronze { background: var(--bronze); } .rank-silver { background: var(--silver); }
-        .rank-gold { background: var(--gold-rank); } .rank-diamond { background: var(--diamond); }
-        .rank-legend { background: var(--legend); color: #fff; }
-        .rank-mythic { background: linear-gradient(90deg, var(--mythic), #ff8fa3, var(--mythic)); background-size: 200% auto; color: #fff; animation: shine 2s linear infinite; }
-
-        .bar-bg { background: #000; height: 12px; border-radius: 6px; overflow: hidden; position: relative; }
-        .bar-fill { height: 100%; border-radius: 6px; transition: width 1s ease-out; position: relative; }
-        .bar-bronze { background: linear-gradient(90deg, #8b4513, var(--bronze)); }
-        .bar-silver { background: linear-gradient(90deg, #808080, var(--silver)); }
-        .bar-gold { background: linear-gradient(90deg, #b8860b, var(--gold-rank)); }
-        .bar-diamond { background: linear-gradient(90deg, #0288d1, var(--diamond)); }
-        .bar-legend { background: linear-gradient(90deg, #7b1fa2, var(--legend)); }
-        .bar-mythic { background: linear-gradient(90deg, var(--mythic), #ff8fa3, var(--mythic)); background-size: 200% auto; animation: shine 2s linear infinite; }
-        .bar-mythic::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent); animation: shimmer 2s infinite; }
-        @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
-
-         .info-row { display: flex; justify-content: space-between; margin-top: 6px; font-size: 0.8em; color: #ffffff; flex-wrap: wrap; gap: 8px; }
-        .stats-mini span { margin-right: 10px; }
-
-        .galaxy-container {
-            position: relative;
-            width: 100%;
-            height: 80px;
-            background: radial-gradient(ellipse at center, #0f1318 0%, #000 100%);
-            border-radius: 10px;
-            overflow: hidden;
-            margin: 15px 0;
-            border: 1px solid #2a323d;
-        }
-        .galaxy-star {
-            position: absolute; width: 4px; height: 4px; background: var(--gold);
-            border-radius: 50%; box-shadow: 0 0 6px var(--gold), 0 0 12px var(--gold-light);
-            animation: starGlow 2s ease-in-out infinite;
-        }
-        .galaxy-star.large {
-            width: 6px; height: 6px; background: var(--gold-light);
-            box-shadow: 0 0 8px var(--gold), 0 0 16px var(--gold-light), 0 0 24px var(--gold);
-        }
-        .galaxy-star::before {
-            content: ''; position: absolute; top: 50%; left: 50%;
-            transform: translate(-50%, -50%); width: 20px; height: 20px;
-            background: radial-gradient(circle, rgba(212, 175, 55, 0.3) 0%, transparent 70%);
-            border-radius: 50%;
-        }
-        @keyframes starGlow { 0%, 100% { opacity: 0.6; transform: scale(1); } 50% { opacity: 1; transform: scale(1.3); } }
-        .galaxy-line {
-            position: absolute; height: 1px;
-            background: linear-gradient(90deg, transparent, var(--gold), transparent);
-            transform-origin: left center; opacity: 0.3;
-        }
-        .galaxy-count {
-            position: absolute; bottom: 5px; right: 10px;
-            font-size: 0.75em; color: var(--gold); font-weight: bold;
-            text-shadow: 0 0 5px rgba(212, 175, 55, 0.5);
-        }
-
-        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.85); z-index: 100; justify-content: center; align-items: center; padding: 20px; animation: fadeIn 0.3s; }
-        .modal-overlay.active { display: flex; }
-        .modal { background: var(--card-bg); border: 2px solid var(--gold); border-radius: 20px; padding: 30px; max-width: 450px; width: 100%; max-height: 90vh; overflow-y: auto; position: relative; box-shadow: 0 0 40px rgba(212, 175, 55, 0.4); }
-        .modal-close { position: absolute; top: 15px; right: 15px; background: none; border: none; color: var(--gold); font-size: 1.5em; cursor: pointer; }
-        .modal-header { text-align: center; margin-bottom: 20px; }
-
-        .modal-avatar {
-            width: 120px; height: 120px; border-radius: 50%; margin: 0 auto 10px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 2.5em; font-weight: bold; color: #000;
-            background: linear-gradient(135deg, var(--gold), var(--gold-light));
-            border: 3px solid var(--gold); overflow: hidden; position: relative;
-            cursor: pointer; transition: transform 0.3s;
-        }
-        .modal-avatar:hover { transform: scale(1.05); }
-        .modal-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .modal-avatar .upload-hint {
-            position: absolute; bottom: 0; left: 0; right: 0;
-            background: rgba(0, 0, 0, 0.7); color: var(--gold); font-size: 0.35em;
-            padding: 6px; text-align: center; opacity: 0; transition: opacity 0.3s;
-        }
-        .modal-avatar:hover .upload-hint { opacity: 1; }
-
-        /* Guest mode - hide upload hint */
-        .modal-avatar.guest { cursor: default; }
-        .modal-avatar.guest:hover { transform: none; }
-        .modal-avatar.guest .upload-hint { display: none; }
-
-        .modal-name { font-size: 1.4em; color: var(--gold); margin: 5px 0; }
-        .modal-class { color: #888; font-size: 0.9em; }
-        .modal-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px 0; }
-        .modal-stat { background: #0f1318; padding: 12px; border-radius: 10px; text-align: center; }
-        .modal-stat-value { font-size: 1.3em; font-weight: bold; color: var(--gold); }
-        .modal-stat-label { font-size: 0.75em; color: #888; text-transform: uppercase; }
-        .badges-section h3 { color: var(--gold); font-size: 0.95em; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
-        .badges-list { display: flex; flex-wrap: wrap; gap: 8px; }
-        .badge-item { background: #0f1318; padding: 6px 12px; border-radius: 15px; font-size: 0.85em; border: 1px solid #2a323d; }
-        .empty-state { text-align: center; padding: 40px; color: #666; }
-
-        .btn-action {
-            width: 100%; padding: 10px; border: none; border-radius: 10px;
-            cursor: pointer; font-weight: bold; font-size: 0.9em; margin-top: 10px;
-            transition: all 0.3s;
-        }
-        .btn-add-star { background: var(--gold); color: #000; }
-        .btn-add-star:hover { background: var(--gold-light); transform: scale(1.02); }
-        .btn-streak { background: linear-gradient(135deg, #ff4500, #ff8c00); color: #fff; }
-        .btn-streak:hover { background: linear-gradient(135deg, #ff8c00, #ffd700); transform: scale(1.02); }
-        .btn-delete { background: #8b0000; color: #fff; }
-        .btn-delete:hover { background: #a00000; }
-        .btn-action:disabled { opacity: 0.5; cursor: not-allowed; }
-
-        /* Hide action buttons for guests */
-        .btn-action.guest-only { display: none; }
-
-        .loading-overlay {
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0, 0, 0, 0.9);
-            display: flex; justify-content: center; align-items: center;
-            z-index: 9999; flex-direction: column; gap: 20px;
-        }
-        .loading-spinner {
-            width: 50px; height: 50px; border: 4px solid var(--gold);
-            border-top-color: transparent; border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .loading-text { color: var(--gold); font-size: 1.2em; }
-
-        .toast {
-            position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
-            background: var(--card-bg); border: 2px solid var(--gold);
-            color: var(--text-color); padding: 12px 24px; border-radius: 10px;
-            z-index: 10000; animation: slideUp 0.3s ease-out;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
-        }
-        @keyframes slideUp {
-            from { opacity: 0; transform: translate(-50%, 20px); }
-            to { opacity: 1; transform: translate(-50%, 0); }
-        }
-
-        /* Login Modal */
-        .login-overlay {
-            display: none;
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0, 0, 0, 0.9);
-            z-index: 200;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-        }
-        .login-overlay.active { display: flex; }
-        .login-box {
-            background: var(--card-bg);
-            border: 2px solid var(--gold);
-            border-radius: 20px;
-            padding: 30px;
-            max-width: 400px;
-            width: 100%;
-            box-shadow: 0 0 40px rgba(212, 175, 55, 0.4);
-        }
-        .login-box h2 {
-            color: var(--gold);
-            text-align: center;
-            margin-bottom: 20px;
-            font-size: 1.5em;
-        }
-        .login-field {
-            margin-bottom: 15px;
-        }
-        .login-field label {
-            display: block;
-            color: var(--gold);
-            font-size: 0.85em;
-            margin-bottom: 6px;
-            font-weight: 600;
-        }
-        .login-field input {
-            width: 100%;
-            padding: 12px;
-            background: #0f1318;
-            border: 1px solid #2a323d;
-            border-radius: 10px;
-            color: var(--text-color);
-            font-size: 1em;
-            outline: none;
-        }
-        .login-field input:focus { border-color: var(--gold); }
-        .btn-login {
-            width: 100%;
-            padding: 12px;
-            background: linear-gradient(135deg, var(--gold), var(--gold-light));
-            color: #000;
-            border: none;
-            border-radius: 10px;
-            font-weight: bold;
-            font-size: 1em;
-            cursor: pointer;
-            margin-top: 10px;
-        }
-        .btn-login:disabled { opacity: 0.5; cursor: not-allowed; }
-        .login-error {
-            background: #8b0000;
-            color: #fff;
-            padding: 10px;
-            border-radius: 8px;
-            margin-bottom: 15px;
-            font-size: 0.85em;
-            display: none;
-        }
-        .login-error.show { display: block; }
-        .login-switch {
-            text-align: center;
-            margin-top: 15px;
-            font-size: 0.85em;
-            color: #888;
-        }
-        .login-switch a {
-            color: var(--gold);
-            cursor: pointer;
-            text-decoration: underline;
-        }
-
-        @media (max-width: 500px) {
-            body { padding: 12px; } h1 { font-size: 1.4em; }
-            .avatar { width: 50px; height: 50px; font-size: 1.1em; }
-            .card-murid { padding: 14px; gap: 12px; }
-            .modal-avatar { width: 100px; height: 100px; font-size: 2em; }
-            .galaxy-container { height: 60px; }
-            .auth-bar { position: static; margin-top: 10px; justify-content: center; }
-        }
-    </style>
+    .btn-save {
+      width: 100%; background: var(--emerald); color: var(--white); border: none;
+      border-radius: var(--radius-pill); padding: 15px; font-size: 15px;
+      font-weight: 700; font-family: inherit; cursor: pointer;
+    }
+    .header-right { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); }
+    .btn-settings {
+      background: rgba(255,255,255,.15); border: none; border-radius: 50%;
+      width: 36px; height: 36px; display: flex; align-items: center;
+      justify-content: center; cursor: pointer; color: var(--white);
+    }
+    .btn-link {
+      display: block; width: 100%; background: var(--grey-100); color: var(--emerald);
+      border: 1px solid var(--grey-200); border-radius: var(--radius-pill);
+      padding: 12px; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;
+    }
+    .btn-link:active { opacity: .8; }
+    .nfc-hint { font-size: 12px; color: var(--grey-600); margin-top: 8px; font-weight: 600; }
+    .nfc-hint.ok { color: #1B7A3A; }
+    .nfc-hint.warn { color: #C0271F; }
+  </style>
 </head>
 <body>
 
-    <!-- Loading Overlay -->
-    <div class="loading-overlay" id="loadingOverlay">
-        <div class="loading-spinner"></div>
-        <div class="loading-text">Memuatkan data...</div>
+<div class="app">
+<header style="position:relative;">
+  <div class="header-eyebrow">Sistem Pemantauan</div>
+  <div class="header-title"><span>📖</span> Q-Tracker Hafazan</div>
+  <div class="header-right">
+    <button class="btn-settings" onclick="openSettings()" aria-label="Tetapan">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<div class="scroll-body">
+  <div class="card">
+    <div class="card-header">Maklumat Murid</div>
+    <div class="select-row">
+      <span class="select-label">Nama Murid</span>
+      <div class="select-wrap">
+        <select id="sel-murid" disabled>
+          <option value="">— Memuatkan Data... —</option>
+        </select>
+      </div>
     </div>
-
-    <header>
-        <h1>Al-Sajdah Legend</h1>
-        <p class="subtitle">Jejak Hafazan • Dashboard</p>
-        <div class="auth-bar" id="authBar">
-            <!-- Auth buttons will be inserted here -->
-        </div>
-    </header>
-
-    <div class="stats-row" id="statsRow"></div>
-
-    <div class="controls">
-        <input type="text" class="search-box" id="searchBox" placeholder="🔍 Cari nama murid...">
-        <button id="refreshBtn" onclick="refreshData()" title="Muat semula data">🔄</button>
-        <button id="addMuridBtn" onclick="showDaftarMurid()" title="Daftar murid baharu">➕ Daftar Murid</button>
-        <div class="filter-group" id="filterGroup">
-            <button class="filter-btn active" data-rank="all">Semua</button>
-            <button class="filter-btn" data-rank="mythic">Mythic</button>
-            <button class="filter-btn" data-rank="legend">Legend</button>
-            <button class="filter-btn" data-rank="diamond">Diamond</button>
-            <button class="filter-btn" data-rank="gold">Gold</button>
-            <button class="filter-btn" data-rank="silver">Silver</button>
-            <button class="filter-btn" data-rank="bronze">Bronze</button>
-        </div>
+    <div class="select-row">
+      <span class="select-label">Ayat</span>
+      <div class="select-wrap">
+        <select id="sel-ayat" disabled>
+          <option value="">— Pilih Ayat —</option>
+          <option value="1-5" data-block="1">Ayat 1 – 5</option>
+          <option value="6-10" data-block="2">Ayat 6 – 10</option>
+          <option value="11-15" data-block="3">Ayat 11 – 15</option>
+          <option value="16-20" data-block="4">Ayat 16 – 20</option>
+          <option value="21-25" data-block="5">Ayat 21 – 25</option>
+          <option value="26-30" data-block="6">Ayat 26 – 30</option>
+        </select>
+      </div>
     </div>
+  </div>
 
-    <div id="muridList"></div>
-
-    <!-- Modal Detail Murid -->
-    <div class="modal-overlay" id="modalOverlay">
-        <div class="modal">
-            <button class="modal-close" onclick="closeModal()">✕</button>
-            <div id="modalContent"></div>
-        </div>
+  <div class="card status-card">
+    <div class="card-header">Status Bacaan</div>
+    <div class="card-body">
+      <div class="status-pills">
+        <div class="pill" data-val="lancar" onclick="pilihStatus(this)">✅ Lancar</div>
+        <div class="pill" data-val="ulang" onclick="pilihStatus(this)">🔄 Ulang</div>
+        <div class="pill" data-val="bimbingan" onclick="pilihStatus(this)">📌 Bimbingan</div>
+      </div>
     </div>
+  </div>
 
-    <!-- Modal Daftar Murid -->
-    <div class="login-overlay" id="daftarMuridOverlay">
-        <div class="login-box">
-            <h2>📝 Daftar Murid Baharu</h2>
-            <div class="login-error" id="daftarMuridError"></div>
-            <div class="login-field">
-                <label>Nama Murid</label>
-                <input type="text" id="daftarNama" placeholder="Contoh: Ahmad bin Ali">
-            </div>
-            <div class="login-field">
-                <label>Kelas</label>
-                <input type="text" id="daftarKelas" placeholder="Contoh: 4 Ar-Rahman">
-            </div>
-            <div class="login-field">
-                <label>Surah</label>
-                <input type="text" id="daftarSurah" placeholder="Contoh: Al-Baqarah">
-            </div>
-            <button class="btn-login" id="btnDaftarMurid" onclick="handleDaftarMurid()">Daftar</button>
-            <div class="login-switch">
-                <a onclick="closeDaftarMurid()">← Batal</a>
-            </div>
-        </div>
+  <div class="card nfc-card">
+    <div class="card-header">Pengesahan Kad Murid (NFC)</div>
+    <div class="card-body">
+      <div class="nfc-ring" id="nfc-ring" onclick="scanNFC()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 7a9 9 0 0 1 0 10M17 9.5a5 5 0 0 1 0 5M4 7a9 9 0 0 0 0 10M7 9.5a5 5 0 0 0 0 5"/>
+          <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+        </svg>
+      </div>
+      <p class="nfc-label" id="nfc-label">Tap untuk Scan NFC</p>
+      <p class="nfc-sub" id="nfc-sub">Dekatkan kad murid ke telefon</p>
+      <p class="nfc-hint" id="nfc-hint" style="display:none;"></p>
     </div>
+  </div>
 
-    <!-- Login/Register Modal -->
-    <div class="login-overlay" id="loginOverlay">
-        <div class="login-box">
-            <h2 id="loginTitle">🔐 Login Guru</h2>
-            <div class="login-error" id="loginError"></div>
-            
-            <div id="loginForm">
-                <div class="login-field">
-                    <label>Email</label>
-                    <input type="email" id="loginEmail" placeholder="guru@sekolah.edu.my">
-                </div>
-                <div class="login-field">
-                    <label>Password</label>
-                    <input type="password" id="loginPassword" placeholder="••••••••">
-                </div>
-                <button class="btn-login" id="btnLoginSubmit" onclick="handleLogin()">Login</button>
-                <div class="login-switch">
-                    Belum ada akaun? <a onclick="showRegister()">Daftar di sini</a>
-                </div>
-            </div>
+  <button class="btn-link" onclick="openRegister()">🪪 Daftar / Semak Kad Murid</button>
+  <button class="btn-hantar" id="btn-hantar" disabled onclick="hantarRekod()">Hantar Rekod</button>
 
-            <div id="registerForm" style="display: none;">
-                <div class="login-field">
-                    <label>Email</label>
-                    <input type="email" id="regEmail" placeholder="guru@sekolah.edu.my">
-                </div>
-                <div class="login-field">
-                    <label>Password (min 6 aksara)</label>
-                    <input type="password" id="regPassword" placeholder="••••••••">
-                </div>
-                <button class="btn-login" id="btnRegSubmit" onclick="handleRegister()">Daftar Akaun</button>
-                <div class="login-switch">
-                    Sudah ada akaun? <a onclick="showLogin()">Login di sini</a>
-                </div>
-            </div>
-
-            <div class="login-switch" style="margin-top: 20px;">
-                <a onclick="closeLoginModal()">← Kembali ke Dashboard</a>
-            </div>
-        </div>
+  <div class="card last-card">
+    <div class="card-header">Rekod Ayat Terakhir</div>
+    <div class="card-body" id="last-records">
+      <div class="last-empty">Belum ada rekod dimuatkan</div>
     </div>
+  </div>
+</div>
 
-    <input type="file" id="fotoInput" accept="image/*" style="display: none;">
+<div class="toast" id="toast"></div>
 
-    <script>
-        // ===== SUPABASE CONFIG =====
-        const SUPABASE_URL = 'https://cbzpkerezoahwhywmmmu.supabase.co';
-        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNienBrZXJlem9haHdoeXdtbW11Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1NzkwNzgsImV4cCI6MjEwMjE1NTA3OH0.7VNBkY-6Q8AtqdWPnrI-rhH-WGI0o77C2vbBFYB7zhE';
-        const TABLE_NAME = 'hafazan_records';
-        const STORAGE_BUCKET = 'foto-murid';
+<div class="overlay" id="overlay" onclick="closeSettingsOutside(event)">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h2>⚙️ Tetapan Supabase</h2>
+    <div class="field">
+      <label>Supabase URL</label>
+      <input id="inp-url" type="url" placeholder="https://xxxx.supabase.co" />
+    </div>
+    <div class="field">
+      <label>Anon Key</label>
+      <input id="inp-key" type="password" placeholder="eyJhbGciOi..." />
+    </div>
+    <div class="field">
+      <label>Nama Jadual (Table)</label>
+      <input id="inp-table" type="text" placeholder="hafazan_records" value="hafazan_records" />
+    </div>
+    <button class="btn-save" onclick="saveSettings()">Simpan Tetapan</button>
+    <button class="btn-link" onclick="importStudentsFromCSV()" style="margin-top:12px;">📥 Import Nama Murid dari CSV Tempatan</button>
+  </div>
+</div>
 
-        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+<div class="overlay" id="reg-overlay" onclick="closeRegOutside(event)">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h2>🪪 Daftar Kad Murid</h2>
+    <div class="field">
+      <label>Nama Murid</label>
+      <select id="reg-murid"><option value="">— Pilih Murid —</option></select>
+    </div>
+    <div class="field">
+      <label>UID Kad (auto dari scan / taip)</label>
+      <input id="reg-uid" type="text" placeholder="Tap kad di bawah…" />
+    </div>
+    <div class="nfc-ring" id="reg-ring" onclick="scanRegisterNFC()" style="margin:0 auto 16px; width:84px; height:84px;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 7a9 9 0 0 1 0 10M17 9.5a5 5 0 0 1 0 5M4 7a9 9 0 0 0 0 10M7 9.5a5 5 0 0 0 0 5"/>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+      </svg>
+    </div>
+    <button class="btn-save" onclick="saveRegister()">Simpan Pemetaan ke Supabase</button>
+  </div>
+</div>
 
-        // ===== AUTH STATE =====
-        let currentUser = null;
-        let isLoggedIn = false;
+<script>
+  let statusPilih = '';
+  let nfcVerified = false;
+  let nfcUID = '';
+  let scanLock = false;
+  let studentsData = [];
+  let supabaseClient = null;
 
-        // Check auth status on load
-        async function checkAuth() {
-            const { data: { session } } = await supabaseClient.auth.getSession();
-            if (session) {
-                currentUser = session.user;
-                isLoggedIn = true;
-            }
-            updateAuthUI();
+  const CONFIG_KEY = 'hafazan_config';
+  const DEFAULT_CONFIG = {
+    url: 'https://tnkodomvoaetrpyzigbm.supabase.co',
+    key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRua29kb212b2FldHJweXppZ2JtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1OTExNzUsImV4cCI6MjEwMjE2NzE3NX0.gCm9ErRjhlI63ospvWyqHKR7RyKydJx4jgJTuiEHkxo',
+    table: 'hafazan_records'
+  };
+
+  let config = Object.assign({}, DEFAULT_CONFIG, JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}'));
+
+  function initSupabase() {
+    if (window.supabase) {
+      supabaseClient = window.supabase.createClient(config.url, config.key);
+    }
+  }
+  initSupabase();
+
+  async function loadStudents() {
+    const sel = document.getElementById('sel-murid');
+    const regSel = document.getElementById('reg-murid');
+    
+    if (!supabaseClient) {
+      sel.innerHTML = '<option value="">— Supabase belum dikonfigurasi —</option>';
+      return;
+    }
+
+    try {
+      const { data, error } = await supabaseClient
+        .from(config.table)
+        .select('id, nama_murid, kelas, last_ayat, nfc_id, peratus, bintang, lulus_block')
+        .order('nama_murid', { ascending: true });
+
+      if (error) throw error;
+
+      studentsData = data || [];
+      
+      sel.innerHTML = '<option value="">— Pilih Murid —</option>';
+      regSel.innerHTML = '<option value="">— Pilih Murid —</option>';
+      
+      if (studentsData.length === 0) {
+        await loadStudentsFromCSV(sel, regSel);
+        return;
+      }
+
+      studentsData.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id; 
+        const displayName = s.nama_murid.length > 30 
+          ? s.nama_murid.substring(0, 30) + '...' 
+          : s.nama_murid;
+        opt.textContent = displayName;
+        opt.dataset.nama = s.nama_murid;
+        sel.appendChild(opt);
+
+        const regOpt = opt.cloneNode(true);
+        regSel.appendChild(regOpt);
+      });
+
+      sel.disabled = false;
+      document.getElementById('sel-ayat').disabled = false;
+      showToast('✅ Data murid berjaya dimuatkan');
+    } catch (err) {
+      console.error(err);
+      await loadStudentsFromCSV(sel, regSel);
+    }
+  }
+
+  async function loadStudentsFromCSV(sel, regSel) {
+    try {
+      const res = await fetch('./SENARAI NAMA MURID KAA SMK S4KD (1).csv');
+      if (!res.ok) throw new Error('Gagal muat CSV');
+      const text = await res.text();
+      const lines = text.split('\n').filter(l => l.trim());
+      const names = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',');
+        if (cols.length >= 3) {
+          const nama = cols[2].trim();
+          if (nama && !nama.includes('ORANG') && !nama.includes('JUMLAH') && !nama.includes('LELAKI') && !nama.includes('PEREMPUAN')) {
+            names.push(nama);
+          }
         }
+      }
+      studentsData = names.map((nama, idx) => ({
+        id: 'csv-' + idx,
+        nama_murid: nama,
+        kelas: '',
+        last_ayat: '',
+        nfc_id: '',
+        peratus: 0,
+        bintang: 0,
+        lulus_block: 0
+      }));
+      sel.innerHTML = '<option value="">— Pilih Murid —</option>';
+      regSel.innerHTML = '<option value="">— Pilih Murid —</option>';
+      studentsData.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        const displayName = s.nama_murid.length > 30 ? s.nama_murid.substring(0,30) + '...' : s.nama_murid;
+        opt.textContent = displayName;
+        opt.dataset.nama = s.nama_murid;
+        sel.appendChild(opt);
+        const regOpt = opt.cloneNode(true);
+        regSel.appendChild(regOpt);
+      });
+      sel.disabled = false;
+      document.getElementById('sel-ayat').disabled = false;
+      showToast('⚠️ Memuat nama murid dari CSV tempatan (tiada data Supabase)');
+    } catch (err) {
+      sel.innerHTML = '<option value="">— Gagal muat data —</option>';
+      showToast('❌ Gagal sambung ke Supabase & CSV');
+    }
+  }
 
-        // Listen to auth changes
-        supabaseClient.auth.onAuthStateChange((event, session) => {
-            if (event === 'SIGNED_IN') {
-                currentUser = session.user;
-                isLoggedIn = true;
-                showToast('✅ Login berjaya! Selamat datang, ' + currentUser.email);
-            } else if (event === 'SIGNED_OUT') {
-                currentUser = null;
-                isLoggedIn = false;
-                showToast('👋 Anda telah logout');
-            }
-            updateAuthUI();
-            // Re-render modal if open
-            if (currentModalIndex !== null) {
-                showModal(currentModalIndex);
-            }
+  function pilihStatus(el) {
+    document.querySelectorAll('.pill').forEach(p => p.className = 'pill');
+    const val = el.dataset.val;
+    el.classList.add('active-' + val);
+    statusPilih = val;
+    checkReady();
+  }
+
+  // ── HELPERS: Progression ayat (6 blok: 1-5,6-10,...,26-30) ──
+  const TOTAL_BLOCKS = 6;
+  function ayatBlock(value) {
+    const opt = [...document.getElementById('sel-ayat').options]
+      .find(o => o.value === value);
+    return opt ? parseInt(opt.dataset.block || '0', 10) : 0;
+  }
+  function nextAllowedBlock(student) {
+    const lulus = parseInt(student && student.lulus_block ? student.lulus_block : '0', 10) || 0;
+    return Math.min(TOTAL_BLOCKS, lulus + 1);
+  }
+  function updateAyatLock(student) {
+    const sel = document.getElementById('sel-ayat');
+    const allowed = nextAllowedBlock(student);
+    [...sel.options].forEach(o => {
+      if (!o.value) return;
+      const b = parseInt(o.dataset.block || '0', 10);
+      o.disabled = b !== allowed;
+    });
+    sel.value = '';
+  }
+
+  function checkReady() {
+    const muridId = document.getElementById('sel-murid').value;
+    const ayat = document.getElementById('sel-ayat').value;
+    const ok = muridId && ayat && statusPilih && nfcVerified;
+    document.getElementById('btn-hantar').disabled = !ok;
+  }
+
+  document.getElementById('sel-murid').addEventListener('change', onMuridChange);
+  document.getElementById('sel-ayat').addEventListener('change', checkReady);
+
+  function onMuridChange() {
+    checkReady();
+    const muridId = document.getElementById('sel-murid').value;
+    const hint = document.getElementById('nfc-hint');
+    // FIX: Gunakan String() untuk elak masalah Number vs String
+    const s = studentsData.find(x => String(x.id) === String(muridId));
+    
+    if (s) {
+      updateAyatLock(s);
+      const blok = parseInt(s.lulus_block || '0', 10) || 0;
+      const blokAyat = ['', '1-5','6-10','11-15','16-20','21-25','26-30'][blok];
+      if (s.nfc_id) {
+        hint.textContent = `Kad: ${s.nfc_id} | Blok: ${blokAyat} | Bintang: ${blok} | ${s.peratus || 0}%`;
+        hint.className = 'nfc-hint ok';
+        hint.style.display = 'block';
+      } else {
+        hint.textContent = 'Kad murid ini belum didaftarkan. Sila scan atau daftar.';
+        hint.className = 'nfc-hint warn';
+        hint.style.display = 'block';
+      }
+    } else {
+      hint.style.display = 'none';
+    }
+  }
+
+  async function scanNFC() {
+    if (scanLock) return;
+    const ring = document.getElementById('nfc-ring');
+    const label = document.getElementById('nfc-label');
+    const sub = document.getElementById('nfc-sub');
+
+    if ('NDEFReader' in window) {
+      try {
+        scanLock = true;
+        ring.className = 'nfc-ring scanning';
+        label.textContent = 'Sedang mengimbas…';
+        sub.textContent = 'Dekatkan kad murid sekarang';
+
+        const reader = new NDEFReader();
+        await reader.scan();
+        
+        reader.addEventListener('reading', ({ serialNumber }) => {
+          nfcUID = serialNumber || 'UID-' + Date.now();
+          nfcSuccess(ring, label, sub);
+          scanLock = false;
         });
-
-        function updateAuthUI() {
-            const authBar = document.getElementById('authBar');
-            if (isLoggedIn && currentUser) {
-                const email = currentUser.email;
-                const shortEmail = email.length > 20 ? email.substring(0, 20) + '...' : email;
-                authBar.innerHTML = `
-                    <span class="auth-status">👤 ${shortEmail}</span>
-                    <button class="btn-auth logout" onclick="handleLogout()">Logout</button>
-                `;
-            } else {
-                authBar.innerHTML = `
-                    <button class="btn-auth" onclick="showLoginModal()">🔐 Login Guru</button>
-                `;
-            }
-        }
-
-        // ===== AUTH FUNCTIONS =====
-        function showLoginModal() {
-            document.getElementById('loginOverlay').classList.add('active');
-            showLogin();
-        }
-
-        function closeLoginModal() {
-            document.getElementById('loginOverlay').classList.remove('active');
-            document.getElementById('loginError').classList.remove('show');
-        }
-
-        function showLogin() {
-            document.getElementById('loginForm').style.display = 'block';
-            document.getElementById('registerForm').style.display = 'none';
-            document.getElementById('loginTitle').textContent = '🔐 Login Guru';
-            document.getElementById('btnLoginSubmit').textContent = 'Login';
-        }
-
-        function showRegister() {
-            document.getElementById('loginForm').style.display = 'none';
-            document.getElementById('registerForm').style.display = 'block';
-            document.getElementById('loginTitle').textContent = '📝 Daftar Akaun Guru';
-        }
-
-        async function handleLogin() {
-            const email = document.getElementById('loginEmail').value.trim();
-            const password = document.getElementById('loginPassword').value;
-            const btn = document.getElementById('btnLoginSubmit');
-            const errorDiv = document.getElementById('loginError');
-
-            if (!email || !password) {
-                errorDiv.textContent = 'Sila masukkan email dan password';
-                errorDiv.classList.add('show');
-                return;
-            }
-
-            btn.disabled = true;
-            btn.textContent = 'Logging in...';
-            errorDiv.classList.remove('show');
-
-            try {
-                const { error } = await supabaseClient.auth.signInWithPassword({
-                    email: email,
-                    password: password
-                });
-
-                if (error) throw error;
-
-                closeLoginModal();
-                document.getElementById('loginEmail').value = '';
-                document.getElementById('loginPassword').value = '';
-            } catch (err) {
-                errorDiv.textContent = 'Login gagal: ' + err.message;
-                errorDiv.classList.add('show');
-                btn.disabled = false;
-                btn.textContent = 'Login';
-            }
-        }
-
-        async function handleRegister() {
-            const email = document.getElementById('regEmail').value.trim();
-            const password = document.getElementById('regPassword').value;
-            const btn = document.getElementById('btnRegSubmit');
-            const errorDiv = document.getElementById('loginError');
-
-            if (!email || !password) {
-                errorDiv.textContent = 'Sila masukkan email dan password';
-                errorDiv.classList.add('show');
-                return;
-            }
-
-            if (password.length < 6) {
-                errorDiv.textContent = 'Password mesti sekurang-kurangnya 6 aksara';
-                errorDiv.classList.add('show');
-                return;
-            }
-
-            btn.disabled = true;
-            btn.textContent = 'Mendaftar...';
-            errorDiv.classList.remove('show');
-
-            try {
-                const { error } = await supabaseClient.auth.signUp({
-                    email: email,
-                    password: password
-                });
-
-                if (error) throw error;
-
-                errorDiv.style.background = '#1B7A3A';
-                errorDiv.textContent = '✅ Pendaftaran berjaya! Sila check email untuk verification link.';
-                errorDiv.classList.add('show');
-                
-                setTimeout(() => {
-                    showLogin();
-                    errorDiv.style.background = '#8b0000';
-                    errorDiv.classList.remove('show');
-                }, 3000);
-
-            } catch (err) {
-                errorDiv.textContent = 'Pendaftaran gagal: ' + err.message;
-                errorDiv.classList.add('show');
-            } finally {
-                btn.disabled = false;
-                btn.textContent = 'Daftar Akaun';
-            }
-        }
-
-        async function handleLogout() {
-            if (confirm('Logout dari sistem?')) {
-                await supabaseClient.auth.signOut();
-            }
-        }
-
-        // Close login modal on outside click
-        document.getElementById('loginOverlay').addEventListener('click', (e) => {
-            if (e.target.id === 'loginOverlay') closeLoginModal();
+        reader.addEventListener('readingerror', () => {
+          nfcError(ring, label, sub);
+          scanLock = false;
         });
+        setTimeout(() => { if (scanLock) { nfcError(ring, label, sub); scanLock = false; } }, 15000);
+      } catch(e) {
+        simulateNFC(ring, label, sub);
+        scanLock = false;
+      }
+    } else {
+      simulateNFC(ring, label, sub);
+    }
+  }
 
-        // Enter key for login
-        document.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') {
-                if (document.getElementById('loginOverlay').classList.contains('active')) {
-                    if (document.getElementById('loginForm').style.display !== 'none') {
-                        handleLogin();
-                    } else {
-                        handleRegister();
-                    }
-                }
-            }
-        });
+  function simulateNFC(ring, label, sub) {
+    scanLock = true;
+    ring.className = 'nfc-ring scanning';
+    label.textContent = 'Sedang mengimbas… (Mod Demo)';
+    sub.textContent = 'NFC tidak disokong browser ini';
+    setTimeout(() => {
+      nfcUID = 'DEMO-' + Math.random().toString(36).substr(2,8).toUpperCase();
+      nfcSuccess(ring, label, sub);
+      scanLock = false;
+    }, 2000);
+  }
 
-        // ===== DATA MURID =====
-        let muridData = [];
-        let currentModalIndex = null;
-        const fotoInput = document.getElementById('fotoInput');
+  function nfcSuccess(ring, label, sub) {
+    ring.className = 'nfc-ring success';
+    ring.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+    label.textContent = 'Kad Disahkan ✓';
+    sub.textContent = 'UID: ' + nfcUID;
+    nfcVerified = true;
+    resolveCard();
+    checkReady();
+    showToast('Kad murid berjaya disahkan');
+  }
 
-        // ===== FUNGSI ASAS =====
-        function getRank(peratus) {
-            if (peratus >= 96) return { name: "MYTHIC", class: "mythic" };
-            if (peratus >= 81) return { name: "LEGEND", class: "legend" };
-            if (peratus >= 61) return { name: "DIAMOND", class: "diamond" };
-            if (peratus >= 41) return { name: "GOLD", class: "gold" };
-            if (peratus >= 21) return { name: "SILVER", class: "silver" };
-            return { name: "BRONZE", class: "bronze" };
+  function resolveCard() {
+    const match = studentsData.find(s => s.nfc_id === nfcUID);
+    const sel = document.getElementById('sel-murid');
+    const sub = document.getElementById('nfc-sub');
+    
+    if (match) {
+      if (!sel.value || String(sel.value) !== String(match.id)) {
+        sel.value = match.id;
+        sel.dispatchEvent(new Event('change'));
+      }
+      sub.textContent = `UID: ${nfcUID} · ${match.nama_murid}`;
+    } else {
+      const currentName = studentsData.find(s => String(s.id) === String(sel.value))?.nama_murid || 'Murid';
+      sub.textContent = `UID: ${nfcUID} (Belum didaftar untuk ${currentName})`;
+    }
+  }
+
+  function nfcError(ring, label, sub) {
+    ring.className = 'nfc-ring';
+    label.textContent = 'Gagal — Cuba Semula';
+    sub.textContent = 'Dekatkan kad murid ke telefon';
+    nfcVerified = false;
+    checkReady();
+  }
+
+  function resetNFC() {
+    const ring = document.getElementById('nfc-ring');
+    ring.className = 'nfc-ring';
+    ring.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 7a9 9 0 0 1 0 10M17 9.5a5 5 0 0 1 0 5M4 7a9 9 0 0 0 0 10M7 9.5a5 5 0 0 0 0 5"/>
+      <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+    </svg>`;
+    document.getElementById('nfc-label').textContent = 'Tap untuk Scan NFC';
+    document.getElementById('nfc-sub').textContent = 'Dekatkan kad murid ke telefon';
+    nfcVerified = false;
+    nfcUID = '';
+    scanLock = false;
+  }
+
+  async function hantarRekod() {
+    const muridId = document.getElementById('sel-murid').value;
+    const ayat = document.getElementById('sel-ayat').value;
+    const btn = document.getElementById('btn-hantar');
+
+    if (!muridId || !ayat || !statusPilih || !nfcVerified) return;
+
+    let student = studentsData.find(s => String(s.id) === String(muridId));
+    if (!student) {
+      showToast('❌ Data murid tidak ditemui');
+      return;
+    }
+
+    let actualMuridId = muridId;
+    if (muridId.startsWith('csv-')) {
+      try {
+        const { data: newData, error: insertError } = await supabaseClient
+          .from(config.table)
+          .insert([{ nama_murid: student.nama_murid }])
+          .select();
+        if (insertError || !newData || !newData.length) throw new Error(insertError?.message || 'Gagal buat rekod murid');
+        actualMuridId = newData[0].id;
+        student.id = actualMuridId;
+        const idx = studentsData.findIndex(s => String(s.id) === String(muridId));
+        if (idx >= 0) studentsData[idx].id = actualMuridId;
+        const sel = document.getElementById('sel-murid');
+        const opt = sel.querySelector(`option[value="${muridId}"]`);
+        if (opt) { opt.value = actualMuridId; sel.value = actualMuridId; }
+      } catch (err) {
+        showToast('❌ Gagal daftar murid ke Supabase: ' + err.message);
+        return;
+      }
+    }
+
+    if (student.nfc_id && student.nfc_id !== nfcUID) {
+      showToast('⚠️ UID kad tidak sepadan dengan rekod ' + student.nama_murid);
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Menghantar…';
+
+    const block = ayatBlock(ayat);
+
+    let newBintang = 0;
+    let newPeratus = 0;
+    let newLulusBlock = parseInt(student.lulus_block || '0', 10) || 0;
+
+    if (statusPilih === 'lancar') {
+      newLulusBlock = Math.max(newLulusBlock, block);
+    } else {
+      newLulusBlock = Math.max(newLulusBlock, block - 1);
+    }
+
+    newBintang = newLulusBlock;
+    newPeratus = Math.round((newLulusBlock / TOTAL_BLOCKS) * 100);
+
+    try {
+      const { data, error } = await supabaseClient
+        .from(config.table)
+        .update({
+          last_ayat: ayat,
+          nfc_id: nfcUID,
+          peratus: newPeratus,
+          bintang: newBintang,
+          lulus_block: newLulusBlock
+        })
+        .eq('id', actualMuridId)
+        .select();
+
+      if (error) {
+        throw error;
+      }
+
+      if (!data || data.length === 0) {
+        throw new Error('Tiada baris dikemaskini (kemungkinan RLS halang UPDATE). Sahkan policy UPDATE wujud untuk anon/authenticated.');
+      }
+
+      student.last_ayat = ayat;
+      student.nfc_id = nfcUID;
+      student.peratus = newPeratus;
+      student.bintang = newBintang;
+      student.lulus_block = newLulusBlock;
+
+      const rec = {
+        nama_murid: student.nama_murid,
+        last_ayat: ayat,
+        peratus: newPeratus,
+        bintang: newBintang,
+        lulus_block: newLulusBlock,
+        status: statusPilih,
+        nfc_uid: nfcUID,
+        tarikh: new Date().toISOString()
+      };
+      try {
+        const arr = JSON.parse(localStorage.getItem('hafazan_records') || '[]');
+        arr.unshift(rec);
+        localStorage.setItem('hafazan_records', JSON.stringify(arr.slice(0, 50)));
+      } catch (e) {}
+
+      showToast(`✅ Rekod berjaya! (+1 ⭐ jika Lancar)`);
+      loadLastRecords();
+      resetForm();
+    } catch (err) {
+      console.error(err);
+      showToast('❌ Gagal: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Hantar Rekod';
+    }
+  }
+
+  function resetForm() {
+    document.getElementById('sel-murid').value = '';
+    document.getElementById('sel-ayat').value = '';
+    document.querySelectorAll('.pill').forEach(p => p.className = 'pill');
+    statusPilih = '';
+    resetNFC();
+    document.getElementById('btn-hantar').disabled = true;
+    onMuridChange();
+  }
+
+  function loadLastRecords() {
+    let records;
+    try {
+      records = JSON.parse(localStorage.getItem('hafazan_records') || '[]');
+    } catch (e) { records = []; }
+
+    if (!records.length) {
+      // Fallback: guna studentsData kalau ada last_ayat
+      const withAyat = studentsData.filter(s => s.last_ayat).slice(0, 5);
+      const container = document.getElementById('last-records');
+      if (!withAyat.length) {
+        container.innerHTML = '<div class="last-empty">Belum ada rekod ayat</div>';
+        return;
+      }
+      renderLastRecords(withAyat.map(s => ({
+        nama_murid: s.nama_murid, last_ayat: s.last_ayat,
+        peratus: s.peratus, bintang: s.bintang
+      })));
+      return;
+    }
+
+    renderLastRecords(records.slice(0, 5));
+  }
+
+  function renderLastRecords(list) {
+    const container = document.getElementById('last-records');
+    const html = list.map(r => {
+      const inisial = (r.nama_murid || '??').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+      const statusBadge = r.status
+        ? `<span class="badge badge-${r.status}">${r.status}</span>`
+        : `<span class="badge badge-lancar">${r.bintang || 0} ⭐</span>`;
+      return `
+        <div class="last-row">
+          <div class="last-avatar">${inisial}</div>
+          <div class="last-info">
+            <div class="last-name">${r.nama_murid}</div>
+            <div class="last-meta">Ayat: ${r.last_ayat} · ${r.peratus || 0}%</div>
+          </div>
+          <div class="last-badge">${statusBadge}</div>
+        </div>`;
+    }).join('');
+    container.innerHTML = html;
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+
+  function openSettings() {
+    document.getElementById('inp-url').value = config.url || '';
+    document.getElementById('inp-key').value = config.key || '';
+    document.getElementById('inp-table').value = config.table || 'hafazan_records';
+    document.getElementById('overlay').classList.add('show');
+  }
+  function closeSettingsOutside(e) {
+    if (e.target === document.getElementById('overlay')) document.getElementById('overlay').classList.remove('show');
+  }
+  async function importStudentsFromCSV() {
+    if (!supabaseClient) {
+      showToast('❌ Sila konfigurasi Supabase dahulu');
+      return;
+    }
+    try {
+      showToast('⏳ Memuat fail CSV...');
+      const res = await fetch('./SENARAI NAMA MURID KAA SMK S4KD (1).csv');
+      if (!res.ok) throw new Error('Gagal muat fail CSV');
+      const text = await res.text();
+      const lines = text.split('\n').filter(l => l.trim());
+      const names = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',');
+        if (cols.length >= 3) {
+          const nama = cols[2].trim();
+          if (nama && !nama.includes('ORANG') && !nama.includes('JUMLAH') && !nama.includes('LELAKI') && !nama.includes('PEREMPUAN')) {
+            names.push(nama);
+          }
         }
-
-        function getInitial(nama) {
-            return nama.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
+      }
+      if (!names.length) {
+        showToast('⚠️ Tiada nama murid dijumpai dalam CSV');
+        return;
+      }
+      let imported = 0;
+      for (const nama of names) {
+        const { data: existing } = await supabaseClient
+          .from(config.table)
+          .select('id')
+          .eq('nama_murid', nama)
+          .maybeSingle();
+        if (!existing) {
+          const { error } = await supabaseClient
+            .from(config.table)
+            .insert([{ nama_murid: nama }]);
+          if (!error) imported++;
         }
+      }
+      showToast(`✅ ${imported} nama murid berjaya diimport`);
+      loadStudents();
+      document.getElementById('overlay').classList.remove('show');
+    } catch (err) {
+      console.error(err);
+      showToast('❌ Gagal import: ' + err.message);
+    }
+  }
 
-        function formatSurahAyat(m) {
-            const surah = (m.surah && m.surah !== '-') ? m.surah : '';
-            const lastAyat = (m.last_ayat && m.last_ayat !== '-') ? m.last_ayat : '';
-            if (surah && lastAyat) return surah + ' (Ayat ' + lastAyat + ')';
-            if (lastAyat) return 'Ayat ' + lastAyat;
-            if (surah) return surah;
-            return m.ayat && m.ayat !== '-' ? 'Ayat ' + m.ayat : '-';
-        }
+  function saveSettings() {
+    config = {
+      url: document.getElementById('inp-url').value.trim().replace(/\/$/, ''),
+      key: document.getElementById('inp-key').value.trim(),
+      table: document.getElementById('inp-table').value.trim() || 'hafazan_records'
+    };
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+    initSupabase();
+    document.getElementById('overlay').classList.remove('show');
+    showToast('✅ Tetapan disimpan. Memuat semula data...');
+    loadStudents();
+  }
 
-        function showToast(message, duration = 3000) {
-            const toast = document.createElement('div');
-            toast.className = 'toast';
-            toast.textContent = message;
-            document.body.appendChild(toast);
-            setTimeout(() => toast.remove(), duration);
-        }
+  function openRegister() {
+    document.getElementById('reg-uid').value = '';
+    document.getElementById('reg-ring').className = 'nfc-ring';
+    document.getElementById('reg-overlay').classList.add('show');
+  }
+  function closeRegOutside(e) {
+    if (e.target === document.getElementById('reg-overlay')) document.getElementById('reg-overlay').classList.remove('show');
+  }
 
-        function showLoading(show) {
-            document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
-        }
+  async function scanRegisterNFC() {
+    const ring = document.getElementById('reg-ring');
+    const inp = document.getElementById('reg-uid');
+    ring.className = 'nfc-ring scanning';
+    const fill = (uid) => { inp.value = uid; ring.className = 'nfc-ring success'; };
+    try {
+      if ('NDEFReader' in window) {
+        const reader = new NDEFReader();
+        await reader.scan();
+        reader.addEventListener('reading', ({ serialNumber }) => fill(serialNumber || 'UID-' + Date.now()));
+        reader.addEventListener('readingerror', () => { ring.className = 'nfc-ring'; showToast('Gagal scan kad'); });
+        setTimeout(() => { if (!inp.value) ring.className = 'nfc-ring'; }, 15000);
+      } else { throw new Error('no-nfc'); }
+    } catch (e) {
+      setTimeout(() => fill('DEMO-' + Math.random().toString(36).substr(2,8).toUpperCase()), 1500);
+    }
+  }
 
-        function normalizeData(data) {
-            return data.map(row => ({
-                id: row.id,
-                nama: row.nama_murid || row.nama || 'Tanpa Nama',
-                kelas: row.kelas || '-',
-                surah: row.surah || '-',
-                ayat: row.ayat || '-',
-                last_ayat: row.last_ayat || '-',
-                peratus: row.peratus || 0,
-                streak: row.streak || 0,
-                xp: row.xp || 0,
-                bintang: row.bintang || 0,
-                foto_url: row.foto_url,
-                tarikh: row.tarikh || null,
-                lencana: Array.isArray(row.lencana) 
-                    ? row.lencana 
-                    : (typeof row.lencana === 'string' ? JSON.parse(row.lencana) : [])
-            }));
-        }
+  async function saveRegister() {
+    const muridId = document.getElementById('reg-murid').value;
+    const uid = document.getElementById('reg-uid').value.trim();
 
-        // ===== LOAD DATA DARI SUPABASE =====
-        async function loadMuridData() {
-            showLoading(true);
-            try {
-                const { data, error } = await supabaseClient
-                    .from(TABLE_NAME)
-                    .select('*')
-                    .order('peratus', { ascending: false });
-                
-                if (error) throw error;
-                
-                muridData = normalizeData(data || []);
-                
-                if (muridData.length === 0) {
-                    await seedDefaultData();
-                }
-                
-                renderStats();
-                applyFilters();
-            } catch (error) {
-                console.error('Error loading data:', error);
-                showToast('❌ Gagal memuatkan data: ' + error.message);
-            } finally {
-                showLoading(false);
-            }
-        }
+    if (!muridId) { showToast('⚠️ Sila pilih murid'); return; }
+    if (!uid) { showToast('⚠️ Sila scan atau taip UID kad'); return; }
 
-        async function seedDefaultData() {
-            const defaultData = [
-                { nama_murid: "Ahmad bin Ali", kelas: "4 Ar-Rahman", surah: "Al-Baqarah", peratus: 98, streak: 45, xp: 2850, bintang: 42, lencana: ["🏆 Hafiz Muda", "🔥 Streak Master", "⭐ Top 3"] },
-                { nama_murid: "Siti Aisyah binti Hassan", kelas: "5 Al-Furqan", surah: "Ali 'Imran", peratus: 92, streak: 30, xp: 2400, bintang: 35, lencana: ["💎 Diamond Hafiz", "🔥 Streak Master"] }
-            ];
+    const btn = document.querySelector('#reg-overlay .btn-save');
+    const originalText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
 
-            try {
-                const { data, error } = await supabaseClient
-                    .from(TABLE_NAME)
-                    .insert(defaultData)
-                    .select();
+    try {
+      let student = studentsData.find(s => String(s.id) === String(muridId));
+      if (!student) throw new Error('Murid tidak dijumpai dalam data. ID: ' + muridId);
 
-                if (error) throw error;
+      let actualMuridId = muridId;
+      if (muridId.startsWith('csv-')) {
+        const { data: newData, error: insertError } = await supabaseClient
+          .from(config.table)
+          .insert([{ nama_murid: student.nama_murid }])
+          .select();
+        if (insertError || !newData || !newData.length) throw new Error(insertError?.message || 'Gagal buat rekod murid');
+        actualMuridId = newData[0].id;
+        student.id = actualMuridId;
+        const idx = studentsData.findIndex(s => String(s.id) === String(muridId));
+        if (idx >= 0) studentsData[idx].id = actualMuridId;
+        const sel = document.getElementById('sel-murid');
+        const opt = sel.querySelector(`option[value="${muridId}"]`);
+        if (opt) { opt.value = actualMuridId; }
+      }
 
-                muridData = normalizeData(data);
-                renderStats();
-                applyFilters();
-                showToast('✅ Data default berjaya dimuatkan');
-            } catch (error) {
-                console.error('Error seeding data:', error);
-                showToast('❌ Gagal muat data default: ' + error.message);
-            }
-        }
+      const { data, error } = await supabaseClient
+        .from(config.table)
+        .update({ nfc_id: uid })
+        .eq('id', actualMuridId)
+        .select();
 
-        // ===== REFRESH DATA =====
-        async function refreshData() {
-            showLoading(true);
-            try {
-                await loadMuridData();
-            } finally {
-                showLoading(false);
-            }
-        }
+      if (error) throw error;
+      if (!data || data.length === 0) throw new Error('Tiada rekod dikemaskini. Periksa ID murid.');
 
-        // ===== REALTIME SUBSCRIPTION =====
-        function setupRealtime() {
-            const channel = supabaseClient
-                .channel('hafazan-realtime')
-                .on('postgres_changes',
-                    { event: '*', schema: 'public', table: TABLE_NAME },
-                    (payload) => {
-                        console.log('[Realtime] Data berubah:', payload.eventType);
-                        refreshData();
-                    }
-                )
-                .subscribe((status) => {
-                    if (status === 'SUBSCRIBED') {
-                        console.log('[Realtime] Berlangganan ke hafazan_records');
-                    } else if (status === 'CHANNEL_ERROR') {
-                        console.warn('[Realtime] Ralat langganan - dashboard tidak akan auto-kemaskini');
-                        showToast('⚠️ Auto-update rosak. Sila muat semula halaman.');
-                    }
-                });
-        }
+      const localStudent = studentsData.find(s => String(s.id) === String(actualMuridId));
+      if (localStudent) localStudent.nfc_id = uid;
 
-        // ===== RENDER AVATAR =====
-        function renderAvatar(murid) {
-            const initial = getInitial(murid.nama);
-            if (murid.foto_url) {
-                return `<div class="avatar"><img src="${murid.foto_url}" alt="${murid.nama}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML='${initial}'"></div>`;
-            }
-            return `<div class="avatar">${initial}</div>`;
-        }
+      document.getElementById('reg-overlay').classList.remove('show');
+      onMuridChange();
+      loadLastRecords();
+      showToast(`✅ Kad berjaya didaftarkan untuk ${student.nama_murid}!`);
+    } catch (err) {
+      console.error('Registration error:', err);
+      showToast('❌ Gagal mendaftar: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = originalText;
+    }
+  }
 
-        // ===== RENDER GALAXY BINTANG =====
-        function renderGalaxy(bintangCount) {
-            const maxStars = Math.min(bintangCount, 30);
-            let html = '<div class="galaxy-container">';
-            
-            const starPositions = [];
-            for (let i = 0; i < maxStars; i++) {
-                const x = Math.random() * 90 + 5;
-                const y = Math.random() * 70 + 10;
-                const isLarge = i < 3;
-                const delay = Math.random() * 2;
-                
-                starPositions.push({ x, y });
-                html += `<div class="galaxy-star ${isLarge ? 'large' : ''}" style="left: ${x}%; top: ${y}%; animation-delay: ${delay}s;"></div>`;
-            }
-            
-            for (let i = 0; i < starPositions.length - 1; i++) {
-                for (let j = i + 1; j < starPositions.length; j++) {
-                    const dx = starPositions[j].x - starPositions[i].x;
-                    const dy = starPositions[j].y - starPositions[i].y;
-                    const distance = Math.sqrt(dx * dx + dy * dy);
-                    
-                    if (distance < 25) {
-                        const length = distance;
-                        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-                        html += `<div class="galaxy-line" style="left: ${starPositions[i].x}%; top: ${starPositions[i].y}%; width: ${length}%; transform: rotate(${angle}deg);"></div>`;
-                    }
-                }
-            }
-            
-            html += `<div class="galaxy-count">⭐ ${bintangCount} Bintang</div></div>`;
-            return html;
-        }
+  // ── INIT ──
+  loadStudents();
+  loadLastRecords();
 
-        // ===== RENDER SENARAI =====
-        function renderMurid(list) {
-            const container = document.getElementById('muridList');
-            if (list.length === 0) {
-                container.innerHTML = '<div class="empty-state">Tiada murid ditemui 📭</div>';
-                return;
-            }
-            container.innerHTML = list.map((m, i) => {
-                const rank = getRank(m.peratus);
-                const originalIndex = muridData.findIndex(x => x.id === m.id);
-                return `
-                    <div class="card-murid rank-${rank.class}" onclick="showModal(${originalIndex})" style="animation-delay: ${i * 0.05}s">
-                        ${renderAvatar(m)}
-                        <div class="progress-container">
-                            <div class="name-row">
-                                <span class="murid-name">${m.nama}</span>
-                                <span class="rank-badge rank-${rank.class}">${rank.name}</span>
-                            </div>
-                            <div class="bar-bg">
-                                <div class="bar-fill bar-${rank.class}" style="width: ${m.peratus}%"></div>
-                            </div>
-                            <div class="info-row">
-                                <span> 📖 ${formatSurahAyat(m)}</span>
-                                <span class="stats-mini">
-                                    <span>⭐ ${m.bintang}</span>
-                                    <span>🔥 ${m.streak}</span>
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // ===== RENDER STATISTIK =====
-        function renderStats() {
-            const total = muridData.length;
-            const avg = total > 0 ? Math.round(muridData.reduce((s, m) => s + m.peratus, 0) / total) : 0;
-            const topStreak = total > 0 ? Math.max(...muridData.map(m => m.streak)) : 0;
-            const mythicCount = muridData.filter(m => m.peratus >= 96).length;
-            const totalBintang = muridData.reduce((s, m) => s + m.bintang, 0);
-
-            document.getElementById('statsRow').innerHTML = `
-                <div class="stat-box"><div class="stat-value">${total}</div><div class="stat-label">Jumlah Murid</div></div>
-                <div class="stat-box"><div class="stat-value">${avg}%</div><div class="stat-label">Purata Hafazan</div></div>
-                <div class="stat-box"><div class="stat-value">⭐ ${totalBintang}</div><div class="stat-label">Total Bintang</div></div>
-                <div class="stat-box"><div class="stat-value">${mythicCount}</div><div class="stat-label">Mythic Rank</div></div>
-                <div class="stat-box"><div class="stat-value">🔥 ${topStreak}</div><div class="stat-label">Top Streak</div></div>
-            `;
-        }
-
-        // ===== MODAL =====
-        function showModal(index) {
-            currentModalIndex = index;
-            const m = muridData[index];
-            const rank = getRank(m.peratus);
-            const initial = getInitial(m.nama);
-
-            // Determine if user can edit
-            const canEdit = isLoggedIn;
-            const avatarClass = canEdit ? '' : 'guest';
-            const actionBtnClass = canEdit ? '' : 'guest-only';
-            const uploadHint = canEdit ? ' Klik untuk tukar foto' : '';
-            const uploadHint2 = canEdit ? '📷 Klik untuk tambah foto' : '';
-
-            let avatarHTML = '';
-            if (m.foto_url) {
-                avatarHTML = `<img src="${m.foto_url}" alt="${m.nama}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML='${initial}'">
-                              ${canEdit ? `<div class="upload-hint">${uploadHint}</div>` : ''}`;
-            } else {
-                avatarHTML = `${initial}${canEdit ? `<div class="upload-hint">${uploadHint2}</div>` : ''}`;
-            }
-
-            const lencana = Array.isArray(m.lencana) ? m.lencana : [];
-
-            document.getElementById('modalContent').innerHTML = `
-                <div class="modal-header">
-                    <div class="modal-avatar ${avatarClass}" ${canEdit ? 'onclick="triggerUpload()"' : ''}>${avatarHTML}</div>
-                    <div class="modal-name">${m.nama}</div>
-                    <div class="modal-class">${m.kelas}</div>
-                    <div style="margin-top: 10px;"><span class="rank-badge rank-${rank.class}">${rank.name}</span></div>
-                    ${!canEdit ? '<div style="margin-top:8px;font-size:0.75em;color:#888;">🔒 Login untuk edit</div>' : ''}
-                </div>
-                
-                <div style="margin: 20px 0;">
-                    <h3 style="color: var(--gold); font-size: 0.9em; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">🌌 Galaxy Bintang</h3>
-                    ${renderGalaxy(m.bintang)}
-                </div>
-
-                <div class="modal-stats">
-                    <div class="modal-stat"><div class="modal-stat-value">${m.peratus}%</div><div class="modal-stat-label">Hafazan</div></div>
-                    <div class="modal-stat"><div class="modal-stat-value" style="color: #ffd700; text-shadow: 0 0 10px rgba(255,215,0,0.5);">⭐ ${m.bintang}</div><div class="modal-stat-label">Jumlah Bintang</div></div>
-                    <div class="modal-stat"><div class="modal-stat-value">🔥 ${m.streak}</div><div class="modal-stat-label">Streak</div></div>
-                </div>
-                <div style="background: #0f1318; padding: 15px; border-radius: 10px; margin-bottom: 15px; text-align: center;">
-                    <div style="color: #888; font-size: 0.85em;">Ayat Dihafaz Terkini</div>
-                    <div style="color: var(--gold); font-size: 1.2em; font-weight: bold; margin-top: 5px;">📖 ${formatSurahAyat(m)}</div>
-                </div>
-                <div class="badges-section">
-                    <h3>🏅 Lencana Diperoleh</h3>
-                    <div class="badges-list">${lencana.map(l => `<div class="badge-item">${l}</div>`).join('')}</div>
-                </div>
-                <button class="btn-action btn-add-star ${actionBtnClass}" onclick="tambahBintang()">➕ Tambah 1 Bintang</button>
-                <button class="btn-action btn-streak ${actionBtnClass}" onclick="tambahStreak()">🔥 Tambah Streak</button>
-                ${m.foto_url && canEdit ? `<button class="btn-action btn-delete" onclick="hapusFoto()">🗑️ Padam Foto</button>` : ''}
-            `;
-            document.getElementById('modalOverlay').classList.add('active');
-        }
-
-        function closeModal() {
-            document.getElementById('modalOverlay').classList.remove('active');
-            currentModalIndex = null;
-        }
-
-        document.getElementById('modalOverlay').addEventListener('click', (e) => {
-            if (e.target.id === 'modalOverlay') closeModal();
-        });
-
-        // ===== UPLOAD FOTO =====
-        function triggerUpload() {
-            if (!isLoggedIn) {
-                showToast('🔒 Sila login untuk upload foto');
-                showLoginModal();
-                return;
-            }
-            if (currentModalIndex !== null) fotoInput.click();
-        }
-
-        fotoInput.addEventListener('change', async (e) => {
-            if (!isLoggedIn) {
-                showToast('🔒 Sila login dahulu');
-                return;
-            }
-            
-            const file = e.target.files[0];
-            if (!file || currentModalIndex === null) return;
-            
-            if (file.size > 2 * 1024 * 1024) {
-                showToast('❌ Saiz fail terlalu besar! Maksimum 2MB.');
-                return;
-            }
-            
-            showLoading(true);
-            const murid = muridData[currentModalIndex];
-            
-            try {
-                const fileExt = file.name.split('.').pop();
-                const fileName = `${murid.id}_${Date.now()}.${fileExt}`;
-                
-                const { error: uploadError } = await supabaseClient
-                    .storage
-                    .from(STORAGE_BUCKET)
-                    .upload(fileName, file, { cacheControl: '3600', upsert: false });
-                
-                if (uploadError) throw uploadError;
-                
-                const { data: urlData } = supabaseClient.storage.from(STORAGE_BUCKET).getPublicUrl(fileName);
-                const fotoUrl = urlData.publicUrl;
-                
-                const { error: dbError } = await supabaseClient
-                    .from(TABLE_NAME)
-                    .update({ foto_url: fotoUrl })
-                    .eq('id', murid.id);
-                
-                if (dbError) throw dbError;
-                
-                muridData[currentModalIndex].foto_url = fotoUrl;
-                showModal(currentModalIndex);
-                applyFilters();
-                showToast('✅ Foto berjaya dimuat naik');
-                
-            } catch (error) {
-                console.error('Error upload foto:', error);
-                showToast('❌ Gagal upload foto: ' + error.message);
-            } finally {
-                showLoading(false);
-                fotoInput.value = '';
-            }
-        });
-
-        // ===== HAPUS FOTO =====
-        async function hapusFoto() {
-            if (!isLoggedIn) {
-                showToast('🔒 Sila login dahulu');
-                return;
-            }
-            if (currentModalIndex === null || !confirm('Padam foto murid ini?')) return;
-            
-            showLoading(true);
-            const murid = muridData[currentModalIndex];
-            
-            try {
-                if (murid.foto_url) {
-                    const filePath = murid.foto_url.split(`${STORAGE_BUCKET}/`)[1];
-                    if (filePath) {
-                        await supabaseClient.storage.from(STORAGE_BUCKET).remove([filePath]);
-                    }
-                }
-                
-                const { error } = await supabaseClient
-                    .from(TABLE_NAME)
-                    .update({ foto_url: null })
-                    .eq('id', murid.id);
-                
-                if (error) throw error;
-                
-                muridData[currentModalIndex].foto_url = null;
-                showModal(currentModalIndex);
-                applyFilters();
-                showToast('✅ Foto berjaya dipadam');
-                
-            } catch (error) {
-                console.error('Error hapus foto:', error);
-                showToast('❌ Gagal padam foto: ' + error.message);
-            } finally {
-                showLoading(false);
-            }
-        }
-
-        // ===== TAMBAH BINTANG =====
-        async function tambahBintang() {
-            if (!isLoggedIn) {
-                showToast('🔒 Sila login untuk tambah bintang');
-                showLoginModal();
-                return;
-            }
-            if (currentModalIndex === null) return;
-            
-            const murid = muridData[currentModalIndex];
-            const newBintang = murid.bintang + 1;
-            
-            showLoading(true);
-            try {
-                const { error } = await supabaseClient
-                    .from(TABLE_NAME)
-                    .update({ bintang: newBintang })
-                    .eq('id', murid.id);
-                
-                if (error) throw error;
-                
-                muridData[currentModalIndex].bintang = newBintang;
-                showModal(currentModalIndex);
-                applyFilters();
-                renderStats();
-                showToast('⭐ Bintang ditambah!');
-                
-            } catch (error) {
-                console.error('Error update bintang:', error);
-                showToast('❌ Gagal simpan bintang: ' + error.message);
-            } finally {
-                showLoading(false);
-            }
-        }
-
-        // ===== TAMBAH STREAK =====
-        async function tambahStreak() {
-            if (!isLoggedIn) {
-                showToast('🔒 Sila login untuk tambah streak');
-                showLoginModal();
-                return;
-            }
-            if (currentModalIndex === null) return;
-            
-            const murid = muridData[currentModalIndex];
-            const today = new Date().toISOString().slice(0, 10);
-            const lastDate = murid.tarikh ? new Date(murid.tarikh).toISOString().slice(0, 10) : null;
-            const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-            
-            let newStreak = murid.streak || 0;
-            if (lastDate === today) {
-                showToast('ℹ️ Streak sudah ditambah hari ini');
-                return;
-            } else if (lastDate === yesterday) {
-                newStreak += 1;
-            } else {
-                newStreak = 1;
-            }
-            
-            showLoading(true);
-            try {
-                const { error } = await supabaseClient
-                    .from(TABLE_NAME)
-                    .update({ streak: newStreak, tarikh: new Date().toISOString() })
-                    .eq('id', murid.id);
-                
-                if (error) throw error;
-                
-                muridData[currentModalIndex].streak = newStreak;
-                muridData[currentModalIndex].tarikh = new Date().toISOString();
-                showModal(currentModalIndex);
-                applyFilters();
-                renderStats();
-                showToast('🔥 Streak ditambah! (' + newStreak + ' hari)');
-                
-            } catch (error) {
-                console.error('Error update streak:', error);
-                showToast('❌ Gagal simpan streak: ' + error.message);
-            } finally {
-                showLoading(false);
-            }
-        }
-
-        // ===== FILTER & SEARCH =====
-        let currentRank = 'all';
-        function applyFilters() {
-            const search = document.getElementById('searchBox').value.toLowerCase();
-            let filtered = muridData.filter(m => 
-                m.nama.toLowerCase().includes(search) || (m.kelas && m.kelas.toLowerCase().includes(search))
-            );
-            if (currentRank !== 'all') {
-                filtered = filtered.filter(m => getRank(m.peratus).class === currentRank);
-            }
-            filtered.sort((a, b) => b.peratus - a.peratus);
-            renderMurid(filtered);
-        }
-
-        document.getElementById('searchBox').addEventListener('input', applyFilters);
-        document.getElementById('filterGroup').addEventListener('click', (e) => {
-            if (e.target.classList.contains('filter-btn')) {
-                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-                e.target.classList.add('active');
-                currentRank = e.target.dataset.rank;
-                applyFilters();
-            }
-        });
-
-        // ===== INIT =====
-        checkAuth();
-        loadMuridData();
-        setupRealtime();
-    </script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+</script>
 </body>
 </html>

@@ -1,0 +1,19 @@
+create extension if not exists pgcrypto;
+
+create table hafazan_records (
+  id uuid default gen_random_uuid() primary key,
+  nama_murid text not null,
+  kelas text,
+  last_ayat text,
+  nfc_id text unique,
+  peratus int default 0,
+  bintang int default 0,
+  lulus_block int default 0,
+  tarikh timestamptz default now()
+);
+
+alter table hafazan_records enable row level security;
+
+create policy "public_read" on hafazan_records for select using (true);
+create policy "public_insert" on hafazan_records for insert with check (true);
+create policy "public_update" on hafazan_records for update using (true);
